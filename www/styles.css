@@ -4,7 +4,6 @@
 
 :root {
   --bg: #0a0d12;
-  --toolbar-height: 64px;
   --ink: #e7ecf3;
   --p1: #3b82f6;
   --p1-soft: rgba(59, 130, 246, 0.16);
@@ -40,9 +39,9 @@ body {
 #board {
   position: fixed;
   inset: 0;
-  bottom: calc(var(--toolbar-height) + env(safe-area-inset-bottom));
+  bottom: 0;
   display: flex;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
 
@@ -70,7 +69,7 @@ body {
     var(--p1-soft),
     transparent 64%
   );
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+
 }
 
 .p2 {
@@ -345,21 +344,6 @@ body {
   }
 }
 
-.game-toolbar {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 17;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: calc(var(--toolbar-height) + env(safe-area-inset-bottom));
-  padding: 8px max(12px, env(safe-area-inset-right))
-    calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: var(--bg);
-}
-
 #reset,
 #options,
 .toolbar-link {
@@ -402,7 +386,6 @@ body {
   background: rgba(255, 255, 255, 0.14);
 }
 
-.game-toolbar :focus-visible,
 .toolbar-link:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 3px;
@@ -410,7 +393,7 @@ body {
 
 .session-notice {
   position: fixed;
-  bottom: calc(var(--toolbar-height) + env(safe-area-inset-bottom) + 8px);
+  top: calc(64px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 17;
@@ -1077,8 +1060,7 @@ body.history-page {
 }
 
 .player.p1.leading {
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06),
-    inset 0 0 90px rgba(59, 130, 246, 0.35);
+  box-shadow: inset 0 0 90px rgba(59, 130, 246, 0.35);
 }
 
 .player.p2.leading {
@@ -1369,16 +1351,16 @@ body.overdrive #board {
 }
 .custom-amount:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.97); }
 button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; outline-offset: -3px; }
-.show-tally .mid { width: 65%; }
-.show-tally .p2 .mid { margin-left: auto; }
-.show-tally .score { font-size: min(21vw, 24vh, calc(44vw / var(--score-digits, 1))); }
-.show-tally .name { font-size: clamp(10px, 2.6vw, 15px); letter-spacing: 0.1em; }
+
+
+
+
 .turn-tally {
   position: fixed;
   left: 50%;
   top: 35%;
   transform: translate(-50%, -50%);
-  width: clamp(116px, 32vw, 260px);
+  width: clamp(70px, 20vw, 180px);
   display: flex;
   flex-direction: column;
   padding: 4px 0;
@@ -1405,13 +1387,13 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
 .turn-tally .tally-heading h2 { font-size: 11px; font-weight: 600; color: #94a3b8; letter-spacing: 0.06em; }
 .turn-tally .tally-heading span { display: none; }
 .turn-tally .tally-table { font-size: clamp(11px, 2.8vw, 14px); }
-.turn-tally .tally-table :is(th, td) { padding: 7px 3px; text-align: center; }
-.turn-tally .tally-table th:first-child { width: 26%; font-size: 10px; }
+.turn-tally .tally-table :is(th, td) { padding: 7px 2px; text-align: center; border: 0; }
+
 .turn-tally .tally-table thead th { font-size: 10px; }
 .turn-tally .tally-table :is(thead th, tfoot th, tfoot td) { position: static; }
 .turn-tally .tally-table :is(th, td, tr),
 .turn-tally .tally-table tbody tr:nth-child(even) { background: transparent; }
-.turn-tally .tally-table tfoot th:first-child { color: #cbd5e1; }
+
 .turn-tally .tally-table .tally-empty { color: #94a3b8; font-size: 11px; line-height: 1.5; padding: 12px 4px; }
 
 #amount-dialog { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); overflow-y: auto; }
@@ -1432,10 +1414,10 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
   .p2 { grid-template-areas: "mid adds" "undo undo"; }
   .adds { grid-auto-rows: minmax(44px, 1fr); }
   .custom-amount { min-height: 44px; }
-  .show-tally .player { display: flex; }
-  .show-tally .adds { grid-auto-rows: auto; }
-  .show-tally .add { min-height: 44px; }
-  .show-tally .score { font-size: min(18vw, 20vh, calc(44vw / var(--score-digits, 1))); }
+  .player { display: flex; }
+  .adds { grid-auto-rows: auto; }
+  .add { min-height: 44px; }
+
 }
 @media (max-height: 600px) {
   .undo { min-height: 44px; padding: 8px 0; font-size: 14px; }
@@ -1454,8 +1436,43 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
   #board { padding-top: calc(30px + env(safe-area-inset-top)); }
   #goal-label { top: calc(8px + env(safe-area-inset-top)); }
   .crown { display: none; }
-  .show-tally .score { font-size: min(16vw, 16vh, calc(38vw / var(--score-digits, 1))); }
+
   .score-status { font-size: 10px; }
   .turn-tally .tally-heading { display: none; }
   .turn-tally .tally-table :is(th, td) { padding: 3px; }
 }
+
+/* Keep the live scoreboard to numbers; labels remain available to assistive technology. */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+#banner { display: none; }
+#options {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(231, 236, 243, 0.5);
+}
+#options:active { background: rgba(255, 255, 255, 0.06); }
+.settings-actions, .player-settings { display: flex; gap: 10px; margin-top: 16px; }
+.settings-actions > *, .player-settings > * { flex: 1; min-width: 0; }
+.player-settings .dialog-label { margin-top: 0; text-align: left; }
+.player-settings .dialog-input { margin-top: 8px; padding: 10px; font-size: 15px; }
+.turn-tally .tally-table td:first-child { color: #93c5fd; }
+.turn-tally .tally-table td:nth-child(2) { color: #fda4af; }

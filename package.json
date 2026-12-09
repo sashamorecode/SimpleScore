@@ -1,6 +1,6 @@
 {
   "name": "simplescore",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "Ultra-simple two-player scorekeeper wrapped with Capacitor for Android",
   "private": true,
   "main": "index.js",

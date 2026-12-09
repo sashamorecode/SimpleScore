@@ -626,7 +626,6 @@
       root: document.querySelector(".p1"),
       mid: document.querySelector(".p1 .mid"),
       score: document.querySelector('[data-score="1"]'),
-      name: document.querySelector('[data-name="1"]'),
       undo: document.querySelector('[data-undo="1"]'),
       status: document.querySelector('[data-status="1"]'),
     },
@@ -634,28 +633,16 @@
       root: document.querySelector(".p2"),
       mid: document.querySelector(".p2 .mid"),
       score: document.querySelector('[data-score="2"]'),
-      name: document.querySelector('[data-name="2"]'),
       undo: document.querySelector('[data-undo="2"]'),
       status: document.querySelector('[data-status="2"]'),
     },
   };
 
-  var goalLabel = document.getElementById("goal-label");
-
-  function persistNames() {
-    localStorage.setItem(
-      NAMES_KEY,
-      JSON.stringify({ p1: names[1], p2: names[2] })
-    );
-  }
-
   function render(i) {
     els[i].score.textContent = state["p" + i];
     els[i].score.style.setProperty("--score-digits", String(state["p" + i]).length);
-    els[i].name.textContent = names[i];
     els[i].root.setAttribute("aria-label", names[i]);
     els[i].root.querySelector(".custom-amount").setAttribute("aria-label", "Custom amount for " + names[i]);
-    els[i].name.setAttribute("aria-label", "Rename " + names[i]);
   }
 
   function updateUndo(i) {
@@ -714,7 +701,7 @@
   function renderTally() {
     document.getElementById("turn-tally").hidden = !showTally;
     document.body.classList.toggle("show-tally", showTally);
-    if (showTally) Tally.render(document.getElementById("tally-table"), tally, names, state);
+    if (showTally) Tally.render(document.getElementById("tally-table"), tally, names, state, true);
     positionTally();
     FX.measure();
   }
@@ -722,8 +709,6 @@
   function updateMatch() {
     renderTally();
     document.getElementById("reset").disabled = !hasTurns();
-    var goalText = "Goal: " + state.goal;
-    if (goalLabel.textContent !== goalText) goalLabel.textContent = goalText;
     [1, 2].forEach(function (i) {
       var remaining = Math.max(0, state.goal - state["p" + i]);
       var status = state.winner === i ? "Winner · keep playing" :
@@ -830,6 +815,7 @@
 
   function openReset() {
     if (!hasTurns()) return;
+    if (!optionsDialog.hidden) closeOptions();
     Sound.cancel();
     sessionError.hidden = true;
     sessionError.textContent = "";
@@ -844,7 +830,7 @@
   function closeReset() {
     dialog.hidden = true;
     FX.setPaused(false);
-    document.getElementById("reset").focus({ preventScroll: true });
+    optionsButton.focus({ preventScroll: true });
   }
 
   function performReset() {
@@ -874,47 +860,11 @@
     optionsButton.focus({ preventScroll: true });
   }
 
-  var nameDialog = document.getElementById("name-dialog");
-  var nameInput = document.getElementById("name-input");
-  var editingName = null;
-
-  function openName(i) {
-    Sound.cancel();
-    editingName = i;
-    nameInput.value = names[i];
-    nameDialog.hidden = false;
-    pinDialogs();
-    FX.setPaused(true);
-    setTimeout(function () {
-      nameInput.focus({ preventScroll: true });
-      nameInput.select();
-      pinDialogs();
-    }, 0);
-  }
-
-  function closeName() {
-    nameDialog.hidden = true;
-    editingName = null;
-    FX.setPaused(false);
-  }
-
-  function saveName() {
-    if (editingName !== null) {
-      var value = nameInput.value.trim();
-      if (value) {
-        names[editingName] = value;
-        render(editingName);
-        persistNames();
-        renderTally();
-      }
-    }
-    closeName();
-  }
-
   var optionsDialog = document.getElementById("options-dialog");
   var optionsButton = document.getElementById("options");
   var goalInput = document.getElementById("goal-input");
   var goalError = document.getElementById("goal-error");
+  var playerInputs = { 1: document.getElementById("player-1-input"), 2: document.getElementById("player-2-input") };
   var tallyInput = document.getElementById("tally-input");
   var soundInput = document.getElementById("sound-input");
   var volumeInput = document.getElementById("volume-input");
@@ -943,6 +893,7 @@
 
   function openOptions() {
     Sound.cancel();
+    [1, 2].forEach(function (i) { playerInputs[i].value = names[i]; });
     tallyInput.checked = showTally;
     var audio = Sound.getSettings();
     soundInput.checked = audio.enabled;
@@ -957,8 +908,7 @@
     FX.setPaused(true);
     setTimeout(function () {
       if (optionsDialog.hidden) return;
-      goalInput.focus({ preventScroll: true });
-      goalInput.select();
+      document.getElementById("history-link").focus({ preventScroll: true });
       pinDialogs();
     }, 0);
   }
@@ -979,10 +929,12 @@
       goalInput.focus({ preventScroll: true });
       return;
     }
+    var nextNames = { 1: playerInputs[1].value.trim() || names[1], 2: playerInputs[2].value.trim() || names[2] };
     var next = Match.setGoal(state, goal);
     try {
       Sessions.write(localStorage, { match: next, sessions: savedSessions, tally: tally });
       localStorage.setItem(Tally.settingsKey, String(tallyInput.checked));
+      localStorage.setItem(NAMES_KEY, JSON.stringify({ p1: nextNames[1], p2: nextNames[2] }));
     } catch (e) {
       goalError.textContent = "Could not save settings. Please free up storage and try again.";
       goalError.hidden = false;
@@ -992,6 +944,9 @@
     var changed = goal !== state.goal;
     Sound.setSettings(audioDraft());
     state = next;
+    names = nextNames;
+    render(1);
+    render(2);
     updateMatch();
     closeOptions();
     if (changed) {
@@ -1060,14 +1015,13 @@
   function activeDialog() {
     if (!amountDialog.hidden) return amountDialog;
     if (!optionsDialog.hidden) return optionsDialog;
-    if (!nameDialog.hidden) return nameDialog;
     if (!dialog.hidden) return dialog;
     return null;
   }
 
   function containFocus(e, modal) {
     if (e.key !== "Tab") return;
-    var items = modal.querySelectorAll("input:not(:disabled), button:not(:disabled)");
+    var items = modal.querySelectorAll("input:not(:disabled), button:not(:disabled), a[href]");
     var first = items[0], last = items[items.length - 1];
     if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
       e.preventDefault(); last.focus();
@@ -1081,7 +1035,7 @@
   function pinDialogs() {
     if (!vv) return;
     var box = { top: vv.offsetTop, height: vv.height };
-    [dialog, nameDialog, optionsDialog, amountDialog].forEach(function (d) {
+    [dialog, optionsDialog, amountDialog].forEach(function (d) {
       d.style.top = box.top + "px";
       d.style.height = box.height + "px";
       d.style.bottom = "auto";
@@ -1102,7 +1056,6 @@
 
   function resolveControl(el) {
     if (!el || !el.closest) return null;
-    if (el.closest("#reset")) return { kind: "reset" };
     if (el.closest("#options")) return { kind: "options" };
     var player = el.closest(".player");
     if (!player) return null;
@@ -1114,18 +1067,15 @@
     }
     if (el.closest(".custom-amount")) return { kind: "custom", i: i };
     if (el.closest(".undo")) return { kind: "undo", i: i };
-    if (el.closest(".name")) return { kind: "name", i: i };
     return null;
   }
 
   function runControl(c) {
     if (!c) return;
-    if (c.kind === "reset") openReset();
-    else if (c.kind === "options") openOptions();
+    if (c.kind === "options") openOptions();
     else if (c.kind === "add") change(c.i, c.delta);
     else if (c.kind === "custom") openAmount(c.i);
     else if (c.kind === "undo") undo(c.i);
-    else if (c.kind === "name") openName(c.i);
   }
 
   var RIPPLE_HOSTS = ".add, .custom-amount, .undo, #reset, #options";
@@ -1182,14 +1132,9 @@
       undo(i);
     });
 
-    press(els[i].name, function () {
-      openName(i);
-    });
   });
 
-  press(document.getElementById("reset"), function () {
-    openReset();
-  });
+  document.getElementById("reset").addEventListener("click", openReset);
   press(optionsButton, openOptions);
   document.getElementById("options-save").addEventListener("click", saveOptions);
   document.getElementById("options-cancel").addEventListener("click", closeOptions);
@@ -1213,12 +1158,6 @@
     if (e.target === dialog) closeReset();
   });
 
-  document.getElementById("name-save").addEventListener("click", saveName);
-  document.getElementById("name-cancel").addEventListener("click", closeName);
-  nameDialog.addEventListener("click", function (e) {
-    if (e.target === nameDialog) closeName();
-  });
-
   document.addEventListener("keydown", function (e) {
     var modal = activeDialog();
     if (modal) containFocus(e, modal);
@@ -1233,15 +1172,10 @@
       if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
       else if (e.key === "Enter") {
         // Let buttons activate normally (including Test sound); Enter in a field saves.
-        if (document.activeElement.tagName === "BUTTON") return;
+        if (document.activeElement.matches("button, a[href]")) return;
         e.preventDefault();
         saveOptions();
       }
-      return;
-    }
-    if (!nameDialog.hidden) {
-      if (e.key === "Escape") closeName();
-      else if (e.key === "Enter") saveName();
       return;
     }
     if (!dialog.hidden) {

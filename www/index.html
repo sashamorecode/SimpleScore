@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0a0d12" />
   <title>SimpleScore</title>
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body>
   <main id="board">
@@ -13,10 +13,8 @@
       <div class="aura" aria-hidden="true"></div>
 
       <div class="mid">
-        <div class="crown" aria-hidden="true">👑</div>
-        <button class="name" data-name="1">Sasha</button>
         <div class="score" data-score="1">0</div>
-        <div class="score-status" data-status="1" role="status" aria-live="polite"></div>
+        <div class="sr-only" data-status="1" role="status" aria-live="polite"></div>
       </div>
 
       <div class="adds">
@@ -32,10 +30,8 @@
       <div class="aura" aria-hidden="true"></div>
 
       <div class="mid">
-        <div class="crown" aria-hidden="true">👑</div>
-        <button class="name" data-name="2">Mandy</button>
         <div class="score" data-score="2">0</div>
-        <div class="score-status" data-status="2" role="status" aria-live="polite"></div>
+        <div class="sr-only" data-status="2" role="status" aria-live="polite"></div>
       </div>
 
       <div class="adds">
@@ -47,26 +43,20 @@
       <button class="undo" data-undo="2" disabled>Undo</button>
     </section>
 
-    <div id="goal-label" aria-live="polite"></div>
   </main>
 
-  <section id="turn-tally" class="turn-tally" aria-labelledby="tally-title">
-    <div class="tally-heading"><h2 id="tally-title">Turn tally</h2><span>Points per turn</span></div>
+  <section id="turn-tally" class="turn-tally" aria-label="Turn scores">
     <div class="tally-scroll" tabindex="0" role="region" aria-label="Turn scores">
       <table class="tally-table" id="tally-table" aria-label="Current game turn scores"></table>
     </div>
   </section>
 
-  <nav class="game-toolbar" aria-label="Game actions">
-    <button id="reset" aria-haspopup="dialog" aria-controls="dialog" disabled>Save &amp; reset</button>
-    <a class="toolbar-link" href="history.html">History</a>
     <button id="options" aria-label="Game options" aria-haspopup="dialog" aria-controls="options-dialog">
       <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
         <path d="M9.5 3h5l.7 3 2.1 1.2 3-.9 2.5 4.4-2.3 2.1v2.4l2.3 2.1-2.5 4.4-3-.9-2.1 1.2-.7 3h-5l-.7-3-2.1-1.2-3 .9-2.5-4.4 2.3-2.1v-2.4L.7 10.7l2.5-4.4 3 .9L8.3 6z" transform="translate(2 0) scale(.83)" />
         <circle cx="12" cy="12" r="3" />
       </svg>
     </button>
-  </nav>
   <div id="session-notice" class="session-notice" role="status" aria-live="polite"></div>
 
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -86,21 +76,21 @@
     </div>
   </div>
 
-  <div id="name-dialog" class="dialog" hidden>
-    <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
-      <div class="dialog-title" id="name-title">Player name</div>
-      <input id="name-input" class="dialog-input" type="text" maxlength="24"
-        autocomplete="off" autocapitalize="words" spellcheck="false" />
-      <div class="dialog-actions">
-        <button class="dialog-btn ghost" id="name-cancel" type="button">Cancel</button>
-        <button class="dialog-btn primary" id="name-save" type="button">Save</button>
-      </div>
-    </div>
-  </div>
-
   <div id="options-dialog" class="dialog" hidden>
     <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="options-title">
-      <div class="dialog-title" id="options-title">Game options</div>
+      <div class="dialog-title" id="options-title">Settings</div>
+      <div class="settings-actions">
+        <a class="toolbar-link" id="history-link" href="history.html">History</a>
+        <button id="reset" type="button" aria-haspopup="dialog" aria-controls="dialog" disabled>Save &amp; reset</button>
+      </div>
+      <div class="player-settings">
+        <label class="dialog-label" for="player-1-input">Blue player
+          <input id="player-1-input" class="dialog-input" type="text" maxlength="24" autocomplete="off" />
+        </label>
+        <label class="dialog-label" for="player-2-input">Pink player
+          <input id="player-2-input" class="dialog-input" type="text" maxlength="24" autocomplete="off" />
+        </label>
+      </div>
       <label class="dialog-label" for="goal-input">Score to win</label>
       <input id="goal-input" class="dialog-input" type="text" inputmode="numeric" pattern="[0-9]*"
         maxlength="12" autocomplete="off" enterkeyhint="done" aria-describedby="goal-error" />
@@ -153,9 +143,9 @@
 
   <script src="updater.js?v=13"></script>
   <script src="match.js?v=13"></script>
-  <script src="tally.js?v=16"></script>
-  <script src="sessions.js?v=16"></script>
+  <script src="tally.js?v=17"></script>
+  <script src="sessions.js?v=17"></script>
   <script src="sound.js?v=13"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

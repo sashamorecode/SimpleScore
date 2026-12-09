@@ -45,8 +45,34 @@
     try { return storage.getItem(SETTINGS_KEY) !== "false"; } catch (e) { return true; }
   }
 
-  function render(table, tally, names, scores) {
+  function render(table, tally, names, scores, numbersOnly) {
     table.textContent = "";
+    if (numbersOnly) {
+      var headings = table.createTHead();
+      headings.className = "sr-only";
+      var heading = headings.insertRow();
+      [1, 2].forEach(function (player) {
+        var th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = names[player];
+        heading.appendChild(th);
+      });
+      var turns = table.createTBody();
+      function points(label, a, b) {
+        var tr = turns.insertRow();
+        [a, b].forEach(function (value, index) {
+          var td = tr.insertCell();
+          td.textContent = value === undefined ? "" : value;
+          td.setAttribute("aria-label", label + ", " + names[index + 1] + ": " +
+            (value === undefined ? "not played" : value));
+        });
+      }
+      if (tally.opening1 || tally.opening2) points("Earlier points", tally.opening1, tally.opening2);
+      for (var turn = 0; turn < Math.max(tally.p1.length, tally.p2.length); turn++) {
+        points("Turn " + (turn + 1), tally.p1[turn], tally.p2[turn]);
+      }
+      return;
+    }
     function row(parent, label, a, b, heading) {
       var tr = document.createElement("tr");
       [label, a, b].forEach(function (value, index) {
