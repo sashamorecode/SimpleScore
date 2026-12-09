@@ -1333,7 +1333,17 @@ body.overdrive #board {
 [hidden] { display: none !important; }
 #board { padding-top: calc(40px + env(safe-area-inset-top)); }
 #goal-label { top: calc(14px + env(safe-area-inset-top)); }
-.mid { cursor: default; }
+.mid {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
 .name { border: 0; background: transparent; cursor: pointer; font-family: inherit; }
 .adds { flex-shrink: 0; }
 .custom-amount {
@@ -1476,3 +1486,25 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
 .player-settings .dialog-input { margin-top: 8px; padding: 10px; font-size: 15px; }
 .turn-tally .tally-table td:first-child { color: #93c5fd; }
 .turn-tally .tally-table td:nth-child(2) { color: #fda4af; }
+
+/* A continuous backdrop and a lighter, consistent control stack. */
+#board, body.overdrive #board {
+  background: radial-gradient(ellipse at 18% 44%, rgba(59, 130, 246, 0.1), transparent 48%),
+    radial-gradient(ellipse at 82% 44%, rgba(244, 63, 94, 0.1), transparent 48%);
+}
+.player, .player.p1.leading, .player.p2.leading { background: transparent; box-shadow: none; }
+.player .aura { display: none; }
+.player.trailing .score { opacity: 1; filter: none; }
+.p1 .score { color: #60a5fa; text-shadow: 0 0 44px rgba(59, 130, 246, 0.2); }
+.p2 .score { color: #fb7185; text-shadow: 0 0 44px rgba(244, 63, 94, 0.2); }
+.adds { gap: 8px; padding: 10px 12px; }
+.add { min-height: clamp(48px, 8vh, 64px); border-radius: 16px; font-size: clamp(19px, 4.4vw, 24px); }
+.custom-amount { min-height: 48px; border-radius: 16px; border-color: rgba(255,255,255,.07); background: rgba(255,255,255,.025); font-weight: 500; }
+.undo { min-height: 44px; padding: 12px 0 16px; border: 0; background: transparent; font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-transform: none; }
+.p1 .undo, .p2 .undo { text-shadow: none; }
+.undo:disabled { opacity: 0.25; }
+@media (max-height: 500px) {
+  .adds { padding: 6px 12px; gap: 6px; }
+  .add, .custom-amount { min-height: 44px; }
+  .undo { padding: 8px 0; }
+}

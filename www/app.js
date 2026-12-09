@@ -642,6 +642,7 @@
     els[i].score.textContent = state["p" + i];
     els[i].score.style.setProperty("--score-digits", String(state["p" + i]).length);
     els[i].root.setAttribute("aria-label", names[i]);
+    els[i].mid.setAttribute("aria-label", "Add one to " + names[i] + ". Score " + state["p" + i] + ".");
     els[i].root.querySelector(".custom-amount").setAttribute("aria-label", "Custom amount for " + names[i]);
   }
 
@@ -1067,6 +1068,7 @@
     }
     if (el.closest(".custom-amount")) return { kind: "custom", i: i };
     if (el.closest(".undo")) return { kind: "undo", i: i };
+    if (el.closest(".mid")) return { kind: "add", i: i, delta: 1 };
     return null;
   }
 
@@ -1118,6 +1120,8 @@
   }
 
   [1, 2].forEach(function (i) {
+    press(els[i].mid, function () { change(i, 1); });
+
     press(els[i].root.querySelector(".custom-amount"), function () {
       openAmount(i);
     });
@@ -1186,8 +1190,8 @@
       }
       return;
     }
-    if (e.key === "a" || e.key === "ArrowLeft") change(1, 5);
-    else if (e.key === "l" || e.key === "ArrowRight") change(2, 5);
+    if (e.key === "a" || e.key === "ArrowLeft") change(1, 1);
+    else if (e.key === "l" || e.key === "ArrowRight") change(2, 1);
     else if (e.key === "Backspace") openReset();
   });
 
