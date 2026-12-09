@@ -1348,7 +1348,6 @@ body.overdrive #board {
 }
 
 /* Scoring controls, keypad, and turn-by-turn scores. */
-:root { --tally-height: clamp(120px, 26vh, 220px); }
 [hidden] { display: none !important; }
 #board { padding-top: calc(40px + env(safe-area-inset-top)); }
 #goal-label { top: calc(14px + env(safe-area-inset-top)); }
@@ -1370,21 +1369,23 @@ body.overdrive #board {
 }
 .custom-amount:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.97); }
 button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; outline-offset: -3px; }
-.show-tally #board { bottom: calc(var(--toolbar-height) + env(safe-area-inset-bottom) + var(--tally-height)); }
-.show-tally .score { font-size: min(28vw, 21vh, calc(66vw / var(--score-digits, 1))); }
+.show-tally .mid { width: 65%; }
+.show-tally .p2 .mid { margin-left: auto; }
+.show-tally .score { font-size: min(21vw, 24vh, calc(44vw / var(--score-digits, 1))); }
+.show-tally .name { font-size: clamp(10px, 2.6vw, 15px); letter-spacing: 0.1em; }
 .turn-tally {
   position: fixed;
-  bottom: calc(var(--toolbar-height) + env(safe-area-inset-bottom));
-  left: env(safe-area-inset-left);
-  right: env(safe-area-inset-right);
-  height: var(--tally-height);
+  left: 50%;
+  top: 35%;
+  transform: translate(-50%, -50%);
+  width: clamp(116px, 32vw, 260px);
   display: flex;
   flex-direction: column;
-  padding: 10px 14px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0e131b;
+  padding: 4px 0;
   z-index: 17;
+  pointer-events: none;
 }
+.turn-tally .tally-scroll { pointer-events: auto; }
 .tally-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
 .tally-heading h2 { font-size: 13px; margin: 0; }
 .tally-heading span { font-size: 11px; color: #94a3b8; }
@@ -1400,6 +1401,19 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
 .tally-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
 .tally-table tfoot :is(th, td) { position: sticky; bottom: 0; background: #161e2a; font-weight: 750; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .tally-table .tally-empty { text-align: center; color: #94a3b8; padding: 16px 8px; }
+.turn-tally .tally-heading { justify-content: center; margin-bottom: 8px; }
+.turn-tally .tally-heading h2 { font-size: 11px; font-weight: 600; color: #94a3b8; letter-spacing: 0.06em; }
+.turn-tally .tally-heading span { display: none; }
+.turn-tally .tally-table { font-size: clamp(11px, 2.8vw, 14px); }
+.turn-tally .tally-table :is(th, td) { padding: 7px 3px; text-align: center; }
+.turn-tally .tally-table th:first-child { width: 26%; font-size: 10px; }
+.turn-tally .tally-table thead th { font-size: 10px; }
+.turn-tally .tally-table :is(thead th, tfoot th, tfoot td) { position: static; }
+.turn-tally .tally-table :is(th, td, tr),
+.turn-tally .tally-table tbody tr:nth-child(even) { background: transparent; }
+.turn-tally .tally-table tfoot th:first-child { color: #cbd5e1; }
+.turn-tally .tally-table .tally-empty { color: #94a3b8; font-size: 11px; line-height: 1.5; padding: 12px 4px; }
+
 #amount-dialog { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); overflow-y: auto; }
 .amount-card { --key-color: #93c5fd; width: min(100%, 360px); max-height: 100%; overflow-y: auto; }
 #amount-dialog[data-player="2"] .amount-card { --key-color: #fda4af; }
@@ -1418,10 +1432,12 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
   .p2 { grid-template-areas: "mid adds" "undo undo"; }
   .adds { grid-auto-rows: minmax(44px, 1fr); }
   .custom-amount { min-height: 44px; }
-  .show-tally .score { font-size: min(18vw, 20vh, calc(40vw / var(--score-digits, 1))); }
+  .show-tally .player { display: flex; }
+  .show-tally .adds { grid-auto-rows: auto; }
+  .show-tally .add { min-height: 44px; }
+  .show-tally .score { font-size: min(18vw, 20vh, calc(44vw / var(--score-digits, 1))); }
 }
 @media (max-height: 600px) {
-  :root { --tally-height: 120px; }
   .undo { min-height: 44px; padding: 8px 0; font-size: 14px; }
   .add, .custom-amount { min-height: 44px; }
   .score-status { margin-top: 2px; min-height: 18px; }
@@ -1435,10 +1451,11 @@ button:focus-visible, .tally-scroll:focus-visible { outline: 2px solid #93c5fd; 
   .amount-card .dialog-actions { margin-top: 10px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --tally-height: 100px; }
   #board { padding-top: calc(30px + env(safe-area-inset-top)); }
   #goal-label { top: calc(8px + env(safe-area-inset-top)); }
   .crown { display: none; }
   .show-tally .score { font-size: min(16vw, 16vh, calc(38vw / var(--score-digits, 1))); }
   .score-status { font-size: 10px; }
+  .turn-tally .tally-heading { display: none; }
+  .turn-tally .tally-table :is(th, td) { padding: 3px; }
 }

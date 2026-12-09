@@ -703,10 +703,19 @@
     return state.p1 || state.p2 || tally.p1.length || tally.p2.length;
   }
 
+  function positionTally() {
+    if (!showTally) return;
+    var rect = els[1].mid.getBoundingClientRect();
+    var panel = document.getElementById("turn-tally");
+    panel.style.top = (rect.top + rect.height / 2) + "px";
+    panel.style.maxHeight = Math.max(0, rect.height - 16) + "px";
+  }
+
   function renderTally() {
     document.getElementById("turn-tally").hidden = !showTally;
     document.body.classList.toggle("show-tally", showTally);
     if (showTally) Tally.render(document.getElementById("tally-table"), tally, names, state);
+    positionTally();
     FX.measure();
   }
 
@@ -1256,9 +1265,13 @@
 
   document.addEventListener("touchstart", onTouchStart, { passive: false });
 
+  window.addEventListener("resize", positionTally);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(positionTally).observe(els[1].mid);
+  }
   FX.init();
   FX.setGame(state.p1, state.p2, state.goal);
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { FX.measure(); });
+    document.fonts.ready.then(function () { positionTally(); FX.measure(); });
   }
 })();
