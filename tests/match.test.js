@@ -22,7 +22,7 @@ test("goal validation accepts bounded integers and rejects invalid input", funct
 });
 
 test("every multi-point button can cross or overshoot the goal with a single win event", function () {
-  [2, 3, 4, 5, 6, 7].forEach(function (amount) {
+  [5, 10, 123, 999999].forEach(function (amount) {
     var m = Match.create({ p1: 9, p2: 8, goal: 10, winner: 0, d1: 4 });
     var result = Match.advance(m, 1, amount);
     assert.equal(result.event, "win");

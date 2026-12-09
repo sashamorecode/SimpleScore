@@ -5,65 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0a0d12" />
   <title>SimpleScore</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <main id="board">
-    <section class="player p1" aria-label="Player 1">
+    <section class="player p1" aria-label="Sasha">
       <div class="aura" aria-hidden="true"></div>
-      <button class="minus" data-minus="1" aria-label="Subtract one from Player 1">− 1</button>
 
       <div class="mid">
         <div class="crown" aria-hidden="true">👑</div>
-        <div class="name" data-name="1">Player 1</div>
+        <button class="name" data-name="1">Sasha</button>
         <div class="score" data-score="1">0</div>
         <div class="score-status" data-status="1" role="status" aria-live="polite"></div>
       </div>
 
       <div class="adds">
-        <button class="add" data-add="2">+2</button>
-        <button class="add" data-add="3">+3</button>
-        <button class="add" data-add="4">+4</button>
         <button class="add" data-add="5">+5</button>
-        <button class="add" data-add="6">+6</button>
-        <button class="add" data-add="7">+7</button>
+        <button class="add" data-add="10">+10</button>
+        <button class="custom-amount" aria-haspopup="dialog" aria-controls="amount-dialog">Custom amount</button>
       </div>
 
       <button class="undo" data-undo="1" disabled>Undo</button>
     </section>
 
-    <section class="player p2" aria-label="Player 2">
+    <section class="player p2" aria-label="Mandy">
       <div class="aura" aria-hidden="true"></div>
-      <button class="minus" data-minus="2" aria-label="Subtract one from Player 2">− 1</button>
 
       <div class="mid">
         <div class="crown" aria-hidden="true">👑</div>
-        <div class="name" data-name="2">Player 2</div>
+        <button class="name" data-name="2">Mandy</button>
         <div class="score" data-score="2">0</div>
         <div class="score-status" data-status="2" role="status" aria-live="polite"></div>
       </div>
 
       <div class="adds">
-        <button class="add" data-add="2">+2</button>
-        <button class="add" data-add="3">+3</button>
-        <button class="add" data-add="4">+4</button>
         <button class="add" data-add="5">+5</button>
-        <button class="add" data-add="6">+6</button>
-        <button class="add" data-add="7">+7</button>
+        <button class="add" data-add="10">+10</button>
+        <button class="custom-amount" aria-haspopup="dialog" aria-controls="amount-dialog">Custom amount</button>
       </div>
 
       <button class="undo" data-undo="2" disabled>Undo</button>
     </section>
 
     <div id="goal-label" aria-live="polite"></div>
-    <button id="reset" aria-label="Reset scores">↺</button>
+  </main>
+
+  <section id="turn-tally" class="turn-tally" aria-labelledby="tally-title">
+    <div class="tally-heading"><h2 id="tally-title">Turn tally</h2><span>Points per turn</span></div>
+    <div class="tally-scroll" tabindex="0" role="region" aria-label="Turn scores">
+      <table class="tally-table" id="tally-table" aria-label="Current game turn scores"></table>
+    </div>
+  </section>
+
+  <nav class="game-toolbar" aria-label="Game actions">
+    <button id="reset" aria-haspopup="dialog" aria-controls="dialog" disabled>Save &amp; reset</button>
+    <a class="toolbar-link" href="history.html">History</a>
     <button id="options" aria-label="Game options" aria-haspopup="dialog" aria-controls="options-dialog">
       <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
         <path d="M9.5 3h5l.7 3 2.1 1.2 3-.9 2.5 4.4-2.3 2.1v2.4l2.3 2.1-2.5 4.4-3-.9-2.1 1.2-.7 3h-5l-.7-3-2.1-1.2-3 .9-2.5-4.4 2.3-2.1v-2.4L.7 10.7l2.5-4.4 3 .9L8.3 6z" transform="translate(2 0) scale(.83)" />
         <circle cx="12" cy="12" r="3" />
       </svg>
     </button>
-  </main>
+  </nav>
+  <div id="session-notice" class="session-notice" role="status" aria-live="polite"></div>
 
   <canvas id="fx" aria-hidden="true"></canvas>
   <div id="flash" aria-hidden="true"></div>
@@ -71,11 +75,13 @@
 
   <div id="dialog" class="dialog" hidden>
     <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-      <div class="dialog-title" id="dialog-title">Reset both scores?</div>
-      <div class="dialog-text">Clears both scores, the winner, and undo history. Keeps your goal.</div>
+      <div class="dialog-title" id="dialog-title">Save session &amp; reset?</div>
+      <div class="session-summary" id="session-summary"></div>
+      <div class="dialog-text">Adds these points to your totals in History, then clears both scores, the winner, and undo history. Keeps your goal.</div>
+      <div id="session-error" class="dialog-error" role="alert" hidden></div>
       <div class="dialog-actions">
         <button class="dialog-btn ghost" id="dialog-cancel" type="button">Cancel</button>
-        <button class="dialog-btn danger" id="dialog-confirm" type="button">Reset</button>
+        <button class="dialog-btn primary" id="dialog-confirm" type="button">Save &amp; reset</button>
       </div>
     </div>
   </div>
@@ -99,6 +105,26 @@
       <input id="goal-input" class="dialog-input" type="text" inputmode="numeric" pattern="[0-9]*"
         maxlength="12" autocomplete="off" enterkeyhint="done" aria-describedby="goal-error" />
       <div id="goal-error" class="dialog-error" role="alert" hidden></div>
+      <div class="sound-row">
+        <label class="sound-toggle" for="tally-input">
+          <span>Show turn tally</span>
+          <input id="tally-input" type="checkbox" checked />
+          <span class="sound-switch" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="sound-row">
+        <label class="sound-toggle" for="sound-input">
+          <span>Sound</span>
+          <input id="sound-input" type="checkbox" checked />
+          <span class="sound-switch" aria-hidden="true"></span>
+        </label>
+        <button class="dialog-btn ghost sound-test" id="sound-test" type="button">Test sound</button>
+      </div>
+      <label class="volume-label" id="volume-label" for="volume-input">
+        <span>Volume</span><output id="volume-value" for="volume-input">50%</output>
+      </label>
+      <input class="volume-input" id="volume-input" type="range" min="0" max="100" step="1" value="50"
+        aria-valuetext="50 percent" />
       <div class="dialog-actions">
         <button class="dialog-btn ghost" id="options-cancel" type="button">Cancel</button>
         <button class="dialog-btn primary" id="options-save" type="button">Save</button>
@@ -106,8 +132,30 @@
     </div>
   </div>
 
-  <script src="updater.js?v=11"></script>
-  <script src="match.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <div id="amount-dialog" class="dialog" hidden>
+    <div class="dialog-card amount-card" role="dialog" aria-modal="true" aria-labelledby="amount-title">
+      <div class="dialog-title" id="amount-title">Custom amount</div>
+      <div class="dialog-text" id="amount-player"></div>
+      <output id="amount-display" class="amount-display" aria-live="polite" aria-label="Points to add">0</output>
+      <div class="keypad" aria-label="Amount keypad">
+        <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear" class="keypad-secondary">Clear</button><button type="button" data-key="0">0</button><button type="button" data-key="back" class="keypad-secondary" aria-label="Delete last digit">⌫</button>
+      </div>
+      <div class="dialog-text">0 records a turn with no points · Up to 999999</div>
+      <div class="dialog-actions">
+        <button class="dialog-btn ghost" id="amount-cancel" type="button">Cancel</button>
+        <button class="dialog-btn primary" id="amount-save" type="button">Add points</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="updater.js?v=13"></script>
+  <script src="match.js?v=13"></script>
+  <script src="tally.js?v=15"></script>
+  <script src="sessions.js?v=15"></script>
+  <script src="sound.js?v=13"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

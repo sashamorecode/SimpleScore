@@ -1,11 +1,11 @@
 {
   "name": "simplescore",
-  "version": "1.0.0",
+  "version": "1.0.11",
   "description": "Ultra-simple two-player scorekeeper wrapped with Capacitor for Android",
   "private": true,
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/match.test.js"
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "sashamorecode",

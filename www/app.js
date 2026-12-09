@@ -1,10 +1,11 @@
 (function () {
   "use strict";
 
-  var KEY = "simplescore.v1";
   var NAMES_KEY = "simplescore.v1.names";
-  var MAX_HISTORY = 200;
+  var Tally = window.SimpleScoreTally;
   var Match = window.SimpleScoreMatch;
+  var Sound = window.SimpleScoreSound;
+  var Sessions = window.SimpleScoreSessions;
 
   /* ==========================================================
      FX ENGINE — canvas particles, fireworks, lightning, beams
@@ -603,20 +604,21 @@
   })();
 
   var state = Match.create();
-  var names = { 1: "Player 1", 2: "Player 2" };
-  var history = { 1: [], 2: [] };
+  var names = { 1: "Sasha", 2: "Mandy" };
+  var savedSessions = [];
+  var tally = Tally.create(null, state);
+  var showTally = true;
+  try { showTally = Tally.visible(localStorage); } catch (e) {}
 
   try {
-    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (saved) state = Match.create(saved);
+    var saved = Sessions.load(localStorage);
+    state = saved.match;
+    tally = saved.tally;
+    savedSessions = saved.sessions;
   } catch (e) {}
 
   try {
-    var savedNames = JSON.parse(localStorage.getItem(NAMES_KEY) || "null");
-    if (savedNames) {
-      if (savedNames.p1) names[1] = savedNames.p1;
-      if (savedNames.p2) names[2] = savedNames.p2;
-    }
+    names = Sessions.loadNames(localStorage);
   } catch (e) {}
 
   var els = {
@@ -640,13 +642,6 @@
 
   var goalLabel = document.getElementById("goal-label");
 
-  function persist() {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify(state)
-    );
-  }
-
   function persistNames() {
     localStorage.setItem(
       NAMES_KEY,
@@ -658,10 +653,13 @@
     els[i].score.textContent = state["p" + i];
     els[i].score.style.setProperty("--score-digits", String(state["p" + i]).length);
     els[i].name.textContent = names[i];
+    els[i].root.setAttribute("aria-label", names[i]);
+    els[i].root.querySelector(".custom-amount").setAttribute("aria-label", "Custom amount for " + names[i]);
+    els[i].name.setAttribute("aria-label", "Rename " + names[i]);
   }
 
   function updateUndo(i) {
-    els[i].undo.disabled = history[i].length === 0;
+    els[i].undo.disabled = tally["p" + i].length === 0;
   }
 
   function buzz(ms) {
@@ -701,7 +699,20 @@
     els[other].root.classList.add("trailing");
   }
 
+  function hasTurns() {
+    return state.p1 || state.p2 || tally.p1.length || tally.p2.length;
+  }
+
+  function renderTally() {
+    document.getElementById("turn-tally").hidden = !showTally;
+    document.body.classList.toggle("show-tally", showTally);
+    if (showTally) Tally.render(document.getElementById("tally-table"), tally, names, state);
+    FX.measure();
+  }
+
   function updateMatch() {
+    renderTally();
+    document.getElementById("reset").disabled = !hasTurns();
     var goalText = "Goal: " + state.goal;
     if (goalLabel.textContent !== goalText) goalLabel.textContent = goalText;
     [1, 2].forEach(function (i) {
@@ -756,71 +767,102 @@
     }, 700);
   }
 
-  function change(i, delta) {
-    if (!delta) return;
-    var before = state["p" + i];
-    var result = delta > 0 ? Match.advance(state, i, delta) : null;
-    var next = result ? result.match : Match.correct(state, i, before + delta);
-    if (next["p" + i] === before) return;
-    history[i].push(before);
-    if (history[i].length > MAX_HISTORY) history[i].shift();
+  function saveScore(next, nextTally) {
+    try {
+      Sessions.write(localStorage, { match: next, sessions: savedSessions, tally: nextTally });
+    } catch (e) {
+      document.getElementById("session-notice").textContent = "Could not save your score. Please free up storage and try again.";
+      return false;
+    }
     state = next;
+    tally = nextTally;
+    document.getElementById("session-notice").textContent = "";
+    return true;
+  }
+
+  function change(i, delta) {
+    if (!Number.isSafeInteger(delta) || delta < 0 || delta > 999999) return;
+    var result = Match.advance(state, i, delta);
+    // Record the actual addition if the total reaches JavaScript's integer limit.
+    var amount = result.match["p" + i] - state["p" + i];
+    if (delta > 0 && amount === 0) return;
+    if (!saveScore(result.match, Tally.add(tally, i, amount))) return;
     render(i);
-    persist();
     updateUndo(i);
     updateMatch();
-    if (delta > 0) {
-      slam(i);
-      floatPlus(i, delta);
-      buzz(12);
-      FX.hit(i, delta);
-      celebrate(result.event, i);
-    } else {
-      FX.clearFeedback();
-      buzz(8);
-      FX.subtract(i);
-    }
+    slam(i);
+    floatPlus(i, amount);
+    buzz(12);
+    if (amount > 0) FX.hit(i, amount);
+    celebrate(result.event, i);
+    Sound.play(result.event || "score", { player: i, amount: amount,
+      score: state["p" + i], goal: state.goal });
+    var scroll = document.querySelector(".tally-scroll");
+    scroll.scrollTop = scroll.scrollHeight;
   }
 
   function undo(i) {
-    if (!history[i].length) return;
-    state = Match.correct(state, i, history[i].pop());
+    var turns = tally["p" + i];
+    if (!turns.length) return;
+    var next = Match.correct(state, i, state["p" + i] - turns[turns.length - 1]);
+    if (!saveScore(next, Tally.undo(tally, i))) return;
     render(i);
-    persist();
     updateUndo(i);
     slam(i);
     updateMatch();
     FX.clearFeedback();
     FX.flash(i === 1 ? "p1" : "p2");
     buzz(8);
+    Sound.play("undo", { player: i, score: state["p" + i], goal: state.goal });
   }
 
   var dialog = document.getElementById("dialog");
+  var sessionError = document.getElementById("session-error");
 
   function openReset() {
+    if (!hasTurns()) return;
+    Sound.cancel();
+    sessionError.hidden = true;
+    sessionError.textContent = "";
+    document.getElementById("session-summary").textContent =
+      names[1] + ": " + state.p1 + " · " + names[2] + ": " + state.p2;
     dialog.hidden = false;
     pinDialogs();
     FX.setPaused(true);
+    document.getElementById("dialog-cancel").focus({ preventScroll: true });
   }
 
   function closeReset() {
     dialog.hidden = true;
     FX.setPaused(false);
+    document.getElementById("reset").focus({ preventScroll: true });
   }
 
   function performReset() {
+    if (dialog.hidden || !hasTurns()) return;
+    var saved;
+    try {
+      saved = Sessions.saveAndReset(localStorage,
+        { match: state, sessions: savedSessions, tally: tally }, names);
+    } catch (e) {
+      sessionError.textContent = "Could not save this session. Your scores are still here. Free up device storage or allow storage, then try again.";
+      sessionError.hidden = false;
+      return;
+    }
     closeReset();
-    state = Match.reset(state);
-    history[1] = [];
-    history[2] = [];
+    state = saved.match;
+    tally = saved.tally;
+    savedSessions = saved.sessions;
     render(1);
     render(2);
-    persist();
     updateUndo(1);
     updateUndo(2);
     updateMatch();
     FX.reset();
     buzz(20);
+    Sound.play("reset");
+    document.getElementById("session-notice").textContent = "Session saved. Scores reset.";
+    optionsButton.focus({ preventScroll: true });
   }
 
   var nameDialog = document.getElementById("name-dialog");
@@ -828,6 +870,7 @@
   var editingName = null;
 
   function openName(i) {
+    Sound.cancel();
     editingName = i;
     nameInput.value = names[i];
     nameDialog.hidden = false;
@@ -853,6 +896,7 @@
         names[editingName] = value;
         render(editingName);
         persistNames();
+        renderTally();
       }
     }
     closeName();
@@ -862,6 +906,25 @@
   var optionsButton = document.getElementById("options");
   var goalInput = document.getElementById("goal-input");
   var goalError = document.getElementById("goal-error");
+  var tallyInput = document.getElementById("tally-input");
+  var soundInput = document.getElementById("sound-input");
+  var volumeInput = document.getElementById("volume-input");
+  var volumeLabel = document.getElementById("volume-label");
+  var volumeValue = document.getElementById("volume-value");
+  var soundTest = document.getElementById("sound-test");
+
+  function audioDraft() {
+    return { enabled: soundInput.checked, volume: Number(volumeInput.value) / 100 };
+  }
+
+  function updateAudioControls() {
+    var draft = audioDraft();
+    volumeInput.disabled = !draft.enabled;
+    soundTest.disabled = !draft.enabled || draft.volume === 0;
+    volumeLabel.classList.toggle("muted", !draft.enabled);
+    volumeValue.textContent = volumeInput.value + "%";
+    volumeInput.setAttribute("aria-valuetext", volumeInput.value + " percent");
+  }
 
   function clearGoalError() {
     goalError.hidden = true;
@@ -870,6 +933,12 @@
   }
 
   function openOptions() {
+    Sound.cancel();
+    tallyInput.checked = showTally;
+    var audio = Sound.getSettings();
+    soundInput.checked = audio.enabled;
+    volumeInput.value = Math.round(audio.volume * 100);
+    updateAudioControls();
     goalInput.value = state.goal;
     clearGoalError();
     optionsDialog.hidden = false;
@@ -886,6 +955,7 @@
   }
 
   function closeOptions() {
+    Sound.cancel();
     optionsDialog.hidden = true;
     FX.setPaused(false);
     optionsButton.focus({ preventScroll: true });
@@ -900,9 +970,19 @@
       goalInput.focus({ preventScroll: true });
       return;
     }
+    var next = Match.setGoal(state, goal);
+    try {
+      Sessions.write(localStorage, { match: next, sessions: savedSessions, tally: tally });
+      localStorage.setItem(Tally.settingsKey, String(tallyInput.checked));
+    } catch (e) {
+      goalError.textContent = "Could not save settings. Please free up storage and try again.";
+      goalError.hidden = false;
+      return;
+    }
+    showTally = tallyInput.checked;
     var changed = goal !== state.goal;
-    state = Match.setGoal(state, goal);
-    persist();
+    Sound.setSettings(audioDraft());
+    state = next;
     updateMatch();
     closeOptions();
     if (changed) {
@@ -911,7 +991,65 @@
     }
   }
 
+  var amountDialog = document.getElementById("amount-dialog");
+  var amountDisplay = document.getElementById("amount-display");
+  var amountSave = document.getElementById("amount-save");
+  var amountPlayer = null;
+  var amountDigits = "";
+
+  function updateAmount() {
+    amountDisplay.textContent = amountDigits || "0";
+    amountSave.textContent = "Add " + (amountDigits || "0") + " points";
+  }
+
+  function openAmount(i) {
+    Sound.cancel();
+    amountPlayer = i;
+    amountDigits = "";
+    amountDialog.dataset.player = i;
+    document.getElementById("amount-player").textContent = names[i] + " · Turn " + (tally["p" + i].length + 1);
+    updateAmount();
+    amountDialog.hidden = false;
+    pinDialogs();
+    FX.setPaused(true);
+    amountDialog.querySelector('[data-key="1"]').focus({ preventScroll: true });
+  }
+
+  function closeAmount() {
+    var player = amountPlayer;
+    amountDialog.hidden = true;
+    amountPlayer = null;
+    FX.setPaused(false);
+    if (player) els[player].root.querySelector(".custom-amount").focus({ preventScroll: true });
+  }
+
+  function enterAmount(key) {
+    if (key === "clear") amountDigits = "";
+    else if (key === "back") amountDigits = amountDigits.slice(0, -1);
+    else if (/^\d$/.test(key) && amountDigits.length < 6) amountDigits = (amountDigits + key).replace(/^0+(?=\d)/, "");
+    updateAmount();
+  }
+
+  function saveAmount() {
+    if (amountPlayer === null) return;
+    var player = amountPlayer;
+    var amount = Tally.parseAmount(amountDigits || "0");
+    if (amount === null) return;
+    closeAmount();
+    change(player, amount);
+  }
+
+  amountDialog.querySelectorAll("[data-key]").forEach(function (button) {
+    button.addEventListener("click", function () { enterAmount(button.dataset.key); });
+  });
+  amountSave.addEventListener("click", saveAmount);
+  document.getElementById("amount-cancel").addEventListener("click", closeAmount);
+  amountDialog.addEventListener("click", function (e) {
+    if (e.target === amountDialog) closeAmount();
+  });
+
   function activeDialog() {
+    if (!amountDialog.hidden) return amountDialog;
     if (!optionsDialog.hidden) return optionsDialog;
     if (!nameDialog.hidden) return nameDialog;
     if (!dialog.hidden) return dialog;
@@ -920,7 +1058,7 @@
 
   function containFocus(e, modal) {
     if (e.key !== "Tab") return;
-    var items = modal.querySelectorAll("input, button:not(:disabled)");
+    var items = modal.querySelectorAll("input:not(:disabled), button:not(:disabled)");
     var first = items[0], last = items[items.length - 1];
     if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
       e.preventDefault(); last.focus();
@@ -934,7 +1072,7 @@
   function pinDialogs() {
     if (!vv) return;
     var box = { top: vv.offsetTop, height: vv.height };
-    [dialog, nameDialog, optionsDialog].forEach(function (d) {
+    [dialog, nameDialog, optionsDialog, amountDialog].forEach(function (d) {
       d.style.top = box.top + "px";
       d.style.height = box.height + "px";
       d.style.bottom = "auto";
@@ -965,10 +1103,9 @@
     if (add) {
       return { kind: "add", i: i, delta: parseInt(add.getAttribute("data-add"), 10) };
     }
-    if (el.closest(".minus")) return { kind: "minus", i: i };
+    if (el.closest(".custom-amount")) return { kind: "custom", i: i };
     if (el.closest(".undo")) return { kind: "undo", i: i };
     if (el.closest(".name")) return { kind: "name", i: i };
-    if (el.closest(".mid")) return { kind: "mid", i: i };
     return null;
   }
 
@@ -977,13 +1114,12 @@
     if (c.kind === "reset") openReset();
     else if (c.kind === "options") openOptions();
     else if (c.kind === "add") change(c.i, c.delta);
-    else if (c.kind === "minus") change(c.i, -1);
+    else if (c.kind === "custom") openAmount(c.i);
     else if (c.kind === "undo") undo(c.i);
     else if (c.kind === "name") openName(c.i);
-    else if (c.kind === "mid") change(c.i, 1);
   }
 
-  var RIPPLE_HOSTS = ".add, .minus, .undo, #reset, #options";
+  var RIPPLE_HOSTS = ".add, .custom-amount, .undo, #reset, #options";
 
   function press(el, fn) {
     el.addEventListener("pointerdown", function (e) {
@@ -1023,12 +1159,8 @@
   }
 
   [1, 2].forEach(function (i) {
-    press(els[i].mid, function () {
-      change(i, 1);
-    });
-
-    press(els[i].root.querySelector(".minus"), function () {
-      change(i, -1);
+    press(els[i].root.querySelector(".custom-amount"), function () {
+      openAmount(i);
     });
 
     els[i].root.querySelectorAll(".add").forEach(function (btn) {
@@ -1053,6 +1185,15 @@
   document.getElementById("options-save").addEventListener("click", saveOptions);
   document.getElementById("options-cancel").addEventListener("click", closeOptions);
   goalInput.addEventListener("input", clearGoalError);
+  soundInput.addEventListener("change", function () {
+    Sound.cancel();
+    updateAudioControls();
+  });
+  volumeInput.addEventListener("input", function () {
+    Sound.cancel();
+    updateAudioControls();
+  });
+  soundTest.addEventListener("click", function () { Sound.preview(audioDraft()); });
   optionsDialog.addEventListener("click", function (e) {
     if (e.target === optionsDialog) closeOptions();
   });
@@ -1072,12 +1213,20 @@
   document.addEventListener("keydown", function (e) {
     var modal = activeDialog();
     if (modal) containFocus(e, modal);
+    if (!amountDialog.hidden) {
+      if (/^\d$/.test(e.key)) { e.preventDefault(); enterAmount(e.key); }
+      else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); enterAmount("back"); }
+      else if (e.key === "Escape") { e.preventDefault(); closeAmount(); }
+      else if (e.key === "Enter" && document.activeElement.tagName !== "BUTTON") { e.preventDefault(); saveAmount(); }
+      return;
+    }
     if (!optionsDialog.hidden) {
       if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
       else if (e.key === "Enter") {
+        // Let buttons activate normally (including Test sound); Enter in a field saves.
+        if (document.activeElement.tagName === "BUTTON") return;
         e.preventDefault();
-        if (document.activeElement === document.getElementById("options-cancel")) closeOptions();
-        else saveOptions();
+        saveOptions();
       }
       return;
     }
@@ -1088,11 +1237,14 @@
     }
     if (!dialog.hidden) {
       if (e.key === "Escape") closeReset();
-      else if (e.key === "Enter") performReset();
+      else if (e.key === "Enter" && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        performReset();
+      }
       return;
     }
-    if (e.key === "a" || e.key === "ArrowLeft") change(1, 1);
-    else if (e.key === "l" || e.key === "ArrowRight") change(2, 1);
+    if (e.key === "a" || e.key === "ArrowLeft") change(1, 5);
+    else if (e.key === "l" || e.key === "ArrowRight") change(2, 5);
     else if (e.key === "Backspace") openReset();
   });
 
